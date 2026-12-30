@@ -20,3 +20,10 @@ This is the first playable web foundation, not the finished game. Character and 
 - Three.js is loaded from jsDelivr CDN; internet access is required.
 - Progress is stored locally in the current browser and does not sync across devices.
 - Test on the target Android device before making performance claims.
+
+## Latest world-foundation stage
+- Added a lightweight Greenfield environment module with rolling terrain forms, a river, a stone crossing, and distant ridge silhouettes.
+- Added a data-only registry for the five planned connected countries, their settlements, dungeons, palette, and climate.
+- The Map panel now distinguishes the Aurelia / Greenfield playable slice from regions that are still planned.
+- World streaming is not implemented yet. The five-country registry is planning data, not five explorable maps.
+- The river crossing is visual geometry only; transport, water interaction, and navigation AI are not implemented.
