@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101b32"><title>Anime Kingdom — Web RPG Prototype</title>
+<style>
+:root{color-scheme:dark;--gold:#f3cf78;--panel:rgba(12,22,42,.88);--line:rgba(243,207,120,.35)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101b32;font-family:system-ui,Segoe UI,sans-serif;color:#fff}canvas{display:block}
+#game{position:fixed;inset:0}#hud{position:fixed;inset:0;pointer-events:none;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;backdrop-filter:blur(9px);box-shadow:0 8px 24px #0005}
+#status{position:absolute;top:12px;left:12px;width:min(260px,62vw);padding:10px 12px}#status strong{color:var(--gold)}.bar{height:7px;background:#26344b;border-radius:9px;margin:5px 0 8px;overflow:hidden}.bar i{display:block;height:100%;width:100%;background:#d95d6b}.bar.mana i{background:#5798f2}
+#quest{position:absolute;top:12px;right:12px;width:min(230px,48vw);padding:10px;font-size:12px}#quest b{color:var(--gold)}
+#actions{position:absolute;right:14px;bottom:20px;display:grid;grid-template-columns:repeat(2,58px);gap:9px;pointer-events:auto}
+button{border:1px solid var(--line);background:linear-gradient(145deg,#263b5b,#111d34);color:#fff;border-radius:14px;min-height:48px;padding:9px;font-weight:650;touch-action:manipulation}button:active{transform:scale(.96);background:#385277}button:disabled{opacity:.4}
+#actions button{width:58px;height:58px;border-radius:50%;font-size:11px}
+#stick{position:absolute;left:18px;bottom:24px;width:116px;height:116px;border-radius:50%;border:1px solid #ffffff45;background:#101b326e;pointer-events:auto;touch-action:none}
+#nub{position:absolute;left:35px;top:35px;width:46px;height:46px;border-radius:50%;background:#d9e8ff9c;border:1px solid white}
+#topButtons{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto}
+#topButtons button{min-height:39px;padding:7px 10px;font-size:12px}
+#toast{position:absolute;left:50%;bottom:155px;transform:translateX(-50%);padding:9px 14px;max-width:85vw;text-align:center;font-size:13px;opacity:0;transition:opacity .2s}
+#modal{position:fixed;inset:0;background:#050b16b8;display:none;place-items:center;padding:18px;z-index:5}
+#modal.open{display:grid}.sheet{width:min(520px,100%);max-height:80vh;overflow:auto;padding:18px}.sheet h2{margin:0 0 10px;color:var(--gold)}.sheet p{line-height:1.5;color:#d5deed}.sheet .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);font-size:11px;color:#e8eef9aa;white-space:nowrap}
+@media(min-width:800px){#stick{width:130px;height:130px}#nub{left:41px;top:41px}#actions{right:28px;bottom:28px}}
+</style>
+</head>
+<body><div id="game"></div><div id="hud">
+<section id="status" class="panel"><strong>TASIB</strong> · Lv. 1 <span style="float:right">✦ <span id="gold">25</span></span><div class="bar"><i id="hp"></i></div><small>HP 100 / 100</small><div class="bar mana"><i></i></div><small>MP 60 / 60</small></section>
+<section id="quest" class="panel"><b>MAIN QUEST</b><div id="questText">Speak with Noris at the village gate.</div><small id="questState">Aurelia · Greenfield</small></section>
+<nav id="topButtons"><button data-menu="Character">Character</button><button data-menu="Inventory">Bag</button><button data-menu="Map">Map</button><button data-menu="Settings">☰</button></nav>
+<div id="stick"><div id="nub"></div></div>
+<div id="actions"><button id="talk">TALK</button><button id="jump">JUMP</button><button id="run">RUN</button><button id="magic">MAGIC</button></div>
+<div id="toast" class="panel"></div><div id="hint">Explore Greenfield · Move with joystick or WASD · Talk near Noris</div></div>
+<div id="modal"><div class="sheet panel"><h2 id="modalTitle"></h2><div id="modalBody"></div><div class="row"><button id="close">Close</button></div></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const host=document.querySelector('#game');const scene=new THREE.Scene();scene.background=new THREE.Color(0x8fc7ef);scene.fog=new THREE.Fog(0x9bc9e8,38,145);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,220);const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd9efff,0x51604d,2));const sun=new THREE.DirectionalLight(0xffedcf,2.3);sun.position.set(-25,42,18);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});const ground=new THREE.Mesh(new THREE.PlaneGeometry(240,240),mat(0x6d9b62));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const path=new THREE.Mesh(new THREE.PlaneGeometry(9,105),mat(0xb8a27c));path.rotation.x=-Math.PI/2;path.position.set(0,.02,-37);scene.add(path);
+function box(w,h,d,c,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
+function tree(x,z,s=1){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22*s,.32*s,2*s,7),mat(0x76513a));trunk.position.set(x,s,z);trunk.castShadow=true;scene.add(trunk);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.45*s,1),mat(0x347b55));crown.position.set(x,2.55*s,z);crown.castShadow=true;scene.add(crown)}
+for(let i=0;i<44;i++){let x=(Math.random()-.5)*100,z=-Math.random()*115+12;if(Math.abs(x)<8&&z<5)continue;tree(x,z,.7+Math.random()*.65)}
+// Original prototype landmark: modular castle silhouette, not a finished authored asset.
+box(19,7,14,0xaaa9b7,0,3.5,-78);for(const [x,z] of [[-9,-85],[9,-85],[-9,-71],[9,-71]]){box(4,13,4,0x858aa2,x,6.5,z);const roof=new THREE.Mesh(new THREE.ConeGeometry(3.2,4,4),mat(0x46527b));roof.position.set(x,15,z);scene.add(roof)}
+box(7,4,2,0x555f7a,0,2,-69);box(30,1,3,0x9e9eaa,0,7,-86);
+for(let i=0;i<7;i++){let x=-18+i*6;box(3,3,3,0xd4b78c,x,1.5,-24-(i%2)*7);const roof=new THREE.Mesh(new THREE.ConeGeometry(2.5,2,4),mat(0x8c5362));roof.position.set(x,4,-24-(i%2)*7);roof.rotation.y=Math.PI/4;scene.add(roof)}
+// Player prototype mesh: procedural silhouette pending a rigged production character asset.
+const player=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.9,4,8),mat(0x294b86));body.position.y=1.15;player.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.38,12,10),mat(0xf0c6a5));head.position.y=2.05;player.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.4,10,8),mat(0x273044));hair.scale.set(1,.65,1);hair.position.set(0,2.27,0);player.add(hair);player.position.set(0,0,7);scene.add(player);
+const npc=new THREE.Group();const nb=new THREE.Mesh(new THREE.CapsuleGeometry(.43,.8,4,8),mat(0x8d5a9b));nb.position.y=1.1;npc.add(nb);const nh=new THREE.Mesh(new THREE.SphereGeometry(.34,12,10),mat(0xe7bd9b));nh.position.y=2;npc.add(nh);npc.position.set(3,0,-13);scene.add(npc);
+let gold=25,quest=0,mp=60,move={x:0,y:0},running=false,velY=0,onGround=true,menuOpen=false;const keys={};
+function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.opacity=0,2200)}
+function showMenu(name){menuOpen=true;const modal=document.querySelector('#modal'),title=document.querySelector('#modalTitle'),body=document.querySelector('#modalBody');title.textContent=name;
+let content={Character:'Tasib · Adventurer · Level 1<br>Vitality 10 · Mana 6 · Agility 5<br>Appearance: prototype character mesh.',Inventory:'<b>Inventory</b><p>Traveler bread × 2<br>Greenfield herb × 1<br>Wood × 3</p>',Map:'<b>Aurelia — Greenfield</b><p>◆ Player location<br>◆ Noris Vale — village gate<br>◆ Royal Castle — north road</p>',Settings:'<p>Quality: Adaptive (mobile-friendly)<br>Audio: browser default<br>Progress is saved locally on this device.</p>'};body.innerHTML=content[name]||'Not available in this prototype.';modal.classList.add('open')}
+document.querySelectorAll('[data-menu]').forEach(b=>b.onclick=()=>showMenu(b.dataset.menu));function closeMenu(){document.querySelector('#modal').classList.remove('open');menuOpen=false}document.querySelector('#close').onclick=closeMenu;
+document.querySelector('#talk').onclick=()=>{if(player.position.distanceTo(npc.position)>5){toast('Move closer to Noris.');return}if(quest===0){quest=1;document.querySelector('#questText').textContent='Noris asked you to gather 3 herbs near the trees.';toast('Noris: Welcome, traveler. Could you gather some herbs?')}else if(quest===1){toast('Noris: Look for glowing herbs in the meadow. Gathering is coming soon.')}else toast('Noris: Thank you for helping Greenfield.')};
+document.querySelector('#magic').onclick=()=>{if(mp<10){toast('Not enough mana.');return}mp-=10;const orb=new THREE.Mesh(new THREE.SphereGeometry(.65,12,12),new THREE.MeshBasicMaterial({color:0x8bdfff}));orb.position.copy(player.position).add(new THREE.Vector3(0,1.5,-2));scene.add(orb);setTimeout(()=>scene.remove(orb),550);toast('Arcane Spark · MP -10')};
+document.querySelector('#jump').onclick=()=>{if(onGround){velY=7;onGround=false}};document.querySelector('#run').onpointerdown=()=>running=true;document.querySelector('#run').onpointerup=()=>running=false;document.querySelector('#run').onpointercancel=()=>running=false;
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' '&&!menuOpen)document.querySelector('#jump').click()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const stick=document.querySelector('#stick'),nub=document.querySelector('#nub');let stickId=null;stick.onpointerdown=e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);stickMove(e)};stick.onpointermove=e=>{if(e.pointerId===stickId)stickMove(e)};function stickMove(e){const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),k=Math.min(1,48/(len||1));move.x=dx*k/48;move.y=dy*k/48;nub.style.transform=`translate(${move.x*38}px,${move.y*38}px)`}function resetStick(){stickId=null;move={x:0,y:0};nub.style.transform=''}stick.onpointerup=resetStick;stick.onpointercancel=resetStick;
+function save(){localStorage.setItem('animeKingdomSave',JSON.stringify({x:player.position.x,z:player.position.z,gold,quest,mp}));toast('Game saved on this device.')}function load(){try{const s=JSON.parse(localStorage.getItem('animeKingdomSave'));if(!s)return toast('No local save found.');player.position.set(s.x||0,0,s.z||7);gold=s.gold??25;quest=s.quest||0;mp=s.mp??60;document.querySelector('#gold').textContent=gold;document.querySelector('#questText').textContent=quest?'Noris asked you to gather 3 herbs near the trees.':'Speak with Noris at the village gate.';toast('Save loaded.')}catch{toast('Save could not be loaded.')}}window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='k')save();if(e.key.toLowerCase()==='l')load()});
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(!menuOpen){let x=move.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),z=move.y+(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);const v=new THREE.Vector3(x,0,z);if(v.length()>1)v.normalize();const speed=running?9:5;player.position.x+=v.x*speed*dt;player.position.z+=v.z*speed*dt;player.position.x=THREE.MathUtils.clamp(player.position.x,-105,105);player.position.z=THREE.MathUtils.clamp(player.position.z,-115,18);if(v.length()>.05)player.rotation.y=Math.atan2(v.x,v.z);velY-=18*dt;player.position.y+=velY*dt;if(player.position.y<=0){player.position.y=0;velY=0;onGround=true}camera.position.lerp(new THREE.Vector3(player.position.x,player.position.y+5.5,player.position.z+10),1-Math.exp(-5*dt));camera.lookAt(player.position.x,player.position.y+1.2,player.position.z-2)}renderer.render(scene,camera)}
+const clock=new THREE.Clock();camera.position.set(0,6,17);animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))});
+if(localStorage.getItem('animeKingdomSave'))toast('Welcome back · Press K to save, L to load');
+</script></body></html>
